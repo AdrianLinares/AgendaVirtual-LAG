@@ -1,0 +1,49 @@
+# Fase 0.2 spike: self-hosted Supabase auth + RLS contract.
+# Ephemeral, loopback-only, pinned images. Nothing here is production config.
+name: agenda-spike-auth-rls
+
+services:
+  db:
+    image: supabase/postgres:15.19.0.018
+    restart: "no"
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy env.example to .env}
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:${SPIKE_DB_PORT:-55432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./sql:/spike:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  auth:
+    image: supabase/gotrue:v2.195.0
+    restart: "no"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@db:5432/postgres?search_path=auth&sslmode=disable
+      GOTRUE_SITE_URL: http://localhost:3000
+      GOTRUE_URI_ALLOW_LIST: http://localhost:3000
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?copy env.example to .env}
+      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_LOG_LEVEL: info
+      API_EXTERNAL_URL: http://127.0.0.1:${SPIKE_AUTH_PORT:-9999}
+    ports:
+      - "127.0.0.1:${SPIKE_AUTH_PORT:-9999}:9999"
+
+volumes:
+  db-data:

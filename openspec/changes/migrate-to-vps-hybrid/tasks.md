@@ -7,7 +7,7 @@ Strict TDD applies to every implementation task below marked (TDD): RED (failing
 ## Fase 0 — Fundación y spike técnico (bloqueante)
 - [ ] 0.1 Repo scaffolding: `openspec/config.yaml` (done by `sdd-init`), base folder structure (done), README stub, `.gitignore`.
 - [ ] 0.2 **Spike bloqueante**: `supabase/postgres` + GoTrue standalone en Docker Compose local; cargar schema/policies; probar que `auth.uid()` y una policy real responden igual que en el proyecto hosteado. Documentar como ADR (`openspec/changes/migrate-to-vps-hybrid/adr-auth-rls-contract.md`).
-- [ ] 0.3 Consolidar `supabase-schema.sql` + las ~30 migraciones del proyecto original en un set único versionado y reproducible (elegir herramienta: `node-pg-migrate`, `dbmate`, o `sqitch`).
+- [x] 0.3 Consolidar `supabase-schema.sql` + las ~30 migraciones del proyecto original en un set único versionado y reproducible (elegir herramienta: `node-pg-migrate`, `dbmate`, o `sqitch`). — dbmate baseline `db/migrations/20261104000000_baseline_consolidated.sql`; matriz RLS consolidada 48/48 PASS, 2/2 write denials; evidencia en `odd/tasks/consolidar-migraciones-dbmate.md` y `openspec/changes/migrate-to-vps-hybrid/adr-auth-rls-contract.md`.
 - [ ] 0.4 SRS mínimo (requisitos funcionales/no funcionales) formalizado como `proposal.md`/`spec.md` de un sub-change dedicado.
 - [ ] 0.5 Modelo de amenazas inicial (STRIDE liviano) documentado.
 
