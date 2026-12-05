@@ -10,6 +10,7 @@ Consolidated, versioned, reproducible schema for the AgendaVirtual-LAG VPS migra
   - Fase 0.2 spike compatibility fixes (see ADR `openspec/changes/migrate-to-vps-hybrid/adr-auth-rls-contract.md`):
     - F5: `public.handle_new_user()` `SET search_path = public`
     - F6: RLS recursion fix on `estudiantes_grupos`, `padres_estudiantes`, `asignaciones_docentes` admin-manage policies using `get_user_role()`
+- `migrations/20261205000000_harden_signup_and_profile_visibility.sql` — Fase 0.5 hardening for the STRIDE findings T-18, T-21 and T-22 (see below).
 
 ## Prerequisites
 
@@ -42,8 +43,28 @@ Applying the original base+29 migrations on a clean stack exposed source inconsi
 
 These are recorded as consolidation findings; the baseline represents the final intended schema state.
 
+## Security hardening (Fase 0.5)
+
+The threat model confirmed three exploitable findings in the consolidated schema. `20261205000000_harden_signup_and_profile_visibility.sql` fixes them at the database layer and applies decisions D1, D3 and D4:
+
+| Finding | Before | After |
+|---|---|---|
+| **T-18** signup role injection | `handle_new_user()` trusted `raw_user_meta_data->>'rol'`; `rol=administrador` on signup created an admin. | Trusts only `raw_app_meta_data->>'rol'` (service_role/Admin API) and only from the allowlist; everything else becomes `estudiante`. Public signup must still be disabled in production (D1, Fase 3). |
+| **T-21** overbroad profile visibility | Every authenticated user could read every `activo=true` profile. | `Users can view messaging counterpart profiles`: staff see active profiles; students see teachers; parents see teachers/administrative/admin. Own profile, own children and assigned students/parents keep their existing policies. |
+| **T-22** anonymous reads | `anon` read `grados` and `anuncios` addressed to `todos`. | `grados` policy is `TO authenticated` (RLS default-deny for `anon`); announcements to `todos` remain public by decision D4 because the public home page needs them. |
+
+Staff keep directory-wide profile visibility because the current send rules allow staff to message anyone. Removing that residual requires a product change to the messaging rules, not just a policy edit.
+
 ## Verification
 
-The Fase 0.2 RLS matrix is the regression oracle. Consolidated verification uses `docker/spike-auth-rls/sql/verify-consolidated.sql`, which re-derives expected counts for post-base policy changes (notably `Users can view active profiles for messaging` from `20260322_perf_rls_initplan_phase2.sql`, admin `asistencias`/`boletines` selects, and the `boletines` sync trigger).
+The Fase 0.2 RLS matrix is the regression oracle. Consolidated verification uses `docker/spike-auth-rls/sql/verify-consolidated.sql`, which re-derives expected counts for post-base policy changes (notably the messaging profile policy, admin `asistencias`/`boletines` selects, and the `boletines` sync trigger). The hardening has its own oracle, `docker/spike-auth-rls/sql/verify-hardening.sql` (16 checks H1–H16).
 
-Verified on 2026-11-05 against a clean `supabase/postgres:15.19.0.018` + `supabase/gotrue:v2.195.0` stack with `dbmate up`: **48/48 PASS, 2/2 write denials**. Evidence: `odd/tasks/consolidar-migraciones-dbmate.md`, `docker/spike-auth-rls/artifacts/matrix-consolidated.txt`, `docker/spike-auth-rls/artifacts/write-consolidated.txt` (gitignored).
+Verified on 2026-11-05 against a clean `supabase/postgres:15.19.0.018` + `supabase/gotrue:v2.195.0` stack with `dbmate up`: **48/48 PASS, 2/2 write denials** (pre-hardening composition). Evidence: `odd/tasks/consolidar-migraciones-dbmate.md`, `docker/spike-auth-rls/artifacts/matrix-consolidated.txt`, `docker/spike-auth-rls/artifacts/write-consolidated.txt` (gitignored).
+
+Re-verified on 2026-12-05 with the hardening migration included:
+
+- **RED** (baseline only, hardening held out): 8 hardening failures and 4 matrix failures (`estudiante`, `padre`, `otro_estudiante` profile counts and `anon.grados`); write denials 2/2.
+- **GREEN** (baseline + hardening from a clean stack): **16/16 hardening checks, 48/48 matrix rows, 2/2 write denials**.
+- Matrix deltas vs the pre-hardening composition: `estudiante.profiles 5→2`, `padre.profiles 5→4`, `otro_estudiante.profiles 5→2`, `anon.grados 12→0`.
+- `dbmate down`/`up` round-trip verified.
+- Evidence: `odd/tasks/endurecer-hallazgos-stride.md` and `docker/spike-auth-rls/artifacts/hardening-{red,green}-*.txt` (gitignored).

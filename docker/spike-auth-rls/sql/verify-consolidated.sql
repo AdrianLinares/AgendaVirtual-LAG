@@ -46,28 +46,31 @@ create table spike.expected (
 
 create table spike.actual (like spike.expected including all);
 
--- Consolidated expectations (post base+29 migrations + Fase 0.2 compat fixes).
--- Deltas vs base-schema verify.sql are documented per scenario.
+-- Consolidated expectations (post base+29 migrations + Fase 0.2 compat fixes
+-- + 20261205 hardening for T-18/T-21/T-22). Deltas vs base-schema verify.sql
+-- and vs the pre-hardening matrix are documented per scenario.
 insert into spike.expected values
   -- admin: +1 asistencias (20260307_fix_asistencias_admin_select.sql),
   --        +1 boletines (20260307_fix_boletines_admin_select.sql; otro's
   --        boletin exists because 20260307_sync_boletines_from_notas.sql
   --        auto-creates it from notas).
   ('admin',           true,  5, 3, 1, 0, 4, 2, 12),
-  -- docente: profiles 3->5 (20260322_perf_rls_initplan_phase2.sql adds
-  -- "Users can view active profiles for messaging" for all authenticated).
+  -- docente: staff keeps directory-wide messaging visibility, so 5.
   ('docente',         true,  5, 2, 1, 2, 2, 0, 12),
-  -- estudiante: profiles 1->5 (messaging visibility).
-  ('estudiante',      true,  5, 2, 1, 1, 2, 1, 12),
-  -- padre: profiles 2->5 (messaging visibility).
-  ('padre',           true,  5, 2, 1, 0, 1, 1, 12),
-  -- otro_estudiante: profiles 1->5 (messaging visibility); boletines 0->1
+  -- estudiante: 5->2 after hardening (self + active docentes only; no more
+  -- "Users can view active profiles for messaging" for every authenticated).
+  ('estudiante',      true,  2, 2, 1, 1, 2, 1, 12),
+  -- padre: 5->4 after hardening (self + own child + active docente/admin;
+  -- unrelated students and parents are no longer visible).
+  ('padre',           true,  4, 2, 1, 0, 1, 1, 12),
+  -- otro_estudiante: 5->2 after hardening; boletines 0->1
   -- (sync trigger creates own boletin from nota).
-  ('otro_estudiante', true,  5, 1, 0, 1, 2, 1, 12),
-  -- anon: auth.uid() is null, so uid_ok is true. The targeted-announcements
-  -- policy has no TO clause and A1 is addressed to 'todos', so anon sees it
-  -- (finding: anonymous read of public announcements).
-  ('anon',            true,  0, 0, 0, 0, 1, 0, 12);
+  ('otro_estudiante', true,  2, 1, 0, 1, 2, 1, 12),
+  -- anon: auth.uid() is null, so uid_ok is true. A1 is addressed to 'todos'
+  -- and stays public for the home page; role-targeted and expired
+  -- announcements stay hidden. grados 12->0 because the only SELECT policy is
+  -- now scoped TO authenticated (RLS default-deny for anon).
+  ('anon',            true,  0, 0, 0, 0, 1, 0, 0);
 
 \echo ''
 \echo '=== matrix: admin ==='

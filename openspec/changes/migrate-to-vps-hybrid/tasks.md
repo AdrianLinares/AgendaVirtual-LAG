@@ -5,11 +5,11 @@ Pre-formal capture of the full roadmap agreed with the project owner. Each phase
 Strict TDD applies to every implementation task below marked (TDD): RED (failing test first) → GREEN (minimal implementation) → TRIANGULATE (edge cases) → REFACTOR, with evidence recorded in the change's `apply-progress.md`.
 
 ## Fase 0 — Fundación y spike técnico (bloqueante)
-- [ ] 0.1 Repo scaffolding: `openspec/config.yaml` (done by `sdd-init`), base folder structure (done), README stub, `.gitignore`.
-- [ ] 0.2 **Spike bloqueante**: `supabase/postgres` + GoTrue standalone en Docker Compose local; cargar schema/policies; probar que `auth.uid()` y una policy real responden igual que en el proyecto hosteado. Documentar como ADR (`openspec/changes/migrate-to-vps-hybrid/adr-auth-rls-contract.md`).
+- [x] 0.1 Repo scaffolding: `openspec/config.yaml` (done by `sdd-init`), base folder structure (done), README stub, `.gitignore`. — `README.md` y `.gitignore` agregados en la raíz (2026-12-05).
+- [x] 0.2 **Spike bloqueante**: `supabase/postgres` + GoTrue standalone en Docker Compose local; cargar schema/policies; probar que `auth.uid()` y una policy real responden igual que en el proyecto hosteado. Documentar como ADR (`openspec/changes/migrate-to-vps-hybrid/adr-auth-rls-contract.md`). — spike PASS: matriz 48/48, 2/2 write denials; ADR aceptado; evidencia `odd/tasks/auth-rls-spike.md`.
 - [x] 0.3 Consolidar `supabase-schema.sql` + las ~30 migraciones del proyecto original en un set único versionado y reproducible (elegir herramienta: `node-pg-migrate`, `dbmate`, o `sqitch`). — dbmate baseline `db/migrations/20261104000000_baseline_consolidated.sql`; matriz RLS consolidada 48/48 PASS, 2/2 write denials; evidencia en `odd/tasks/consolidar-migraciones-dbmate.md` y `openspec/changes/migrate-to-vps-hybrid/adr-auth-rls-contract.md`.
-- [ ] 0.4 SRS mínimo (requisitos funcionales/no funcionales) formalizado como `proposal.md`/`spec.md` de un sub-change dedicado.
-- [ ] 0.5 Modelo de amenazas inicial (STRIDE liviano) documentado.
+- [x] 0.4 SRS mínimo (requisitos funcionales/no funcionales) formalizado como `proposal.md`/`spec.md` de un sub-change dedicado. — entregado en `01-analisis-levantamiento-requisitos/` (7 documentos, 35 RF / 32 RNF, matriz de trazabilidad).
+- [x] 0.5 Modelo de amenazas inicial (STRIDE liviano) documentado. — `02-modelo-amenazas/` con 31 amenazas, registro de riesgo, 7 decisiones y cobertura RNF-006..RNF-014; evidencia `odd/tasks/modelo-amenazas-stride.md`.
 
 ## Fase 1 — Diseño (SDD: spec + design por subsistema)
 - [ ] 1.1 Subsistema Auth/Gateway: contrato de sesión (cookie httpOnly + JWT), refresh, logout, roles.
@@ -27,13 +27,13 @@ Strict TDD applies to every implementation task below marked (TDD): RED (failing
 ## Fase 3 — Auth y Gateway (TDD)
 - [ ] 3.1 (TDD) GoTrue/auth propio + login/logout/refresh en el gateway.
 - [ ] 3.2 (TDD) Middleware `SET LOCAL request.jwt.claims` por request, probado contra RLS real (test de integración).
-- [ ] 3.3 (TDD) Puerto de `manage-users` (Deno) a endpoint Node con mismos guards de rol + rate limiting.
+- [ ] 3.3 (TDD) Puerto de `manage-users` (Deno) a endpoint Node con mismos guards de rol + rate limiting. — DB-layer role injection ya neutralizada (T-18, `20261205000000_*`: el trigger solo confía en `app_meta_data` con allowlist); el gateway debe deshabilitar el autoregistro público (D1), no aceptar `rol` del cliente y asignar roles por el camino privilegiado.
 - [ ] 3.4 (TDD) Rate limiting / anti-fuerza-bruta en login y recuperación de contraseña.
 
 ## Fase 4 — Migración funcional del dominio (por módulo, cada uno su ciclo SDD+TDD)
 - [ ] 4.1 (TDD) Notas/calificaciones
 - [ ] 4.2 (TDD) Asistencia
-- [ ] 4.3 (TDD) Anuncios/Mensajes
+- [ ] 4.3 (TDD) Anuncios/Mensajes. — Política de perfiles ya acotada a contrapartes de mensajería (T-21, `20261205000000_*`): staff ve todo perfil activo, estudiante ve docentes, padre ve staff; el módulo debe respetar ese contrato y no ampliarlo desde el gateway.
 - [ ] 4.4 (TDD) Boletines (PDF)
 - [ ] 4.5 (TDD) Calendario/eventos
 - [ ] 4.6 (TDD) Permisos/citaciones
@@ -45,7 +45,7 @@ Strict TDD applies to every implementation task below marked (TDD): RED (failing
 - [ ] 5.2 CORS: allowlist real de origen (no `*`).
 - [ ] 5.3 CAPTCHA (u equivalente) en login/recuperación.
 - [ ] 5.4 Escaneo de dependencias (`npm audit`/`osv-scanner`) y de secretos (gitleaks) en CI.
-- [ ] 5.5 Auditoría adversarial de RLS: intentar romper cada policy con rol incorrecto.
+- [ ] 5.5 Auditoría adversarial de RLS: intentar romper cada policy con rol incorrecto. — Capa DB ya cubierta (2026-12-05): `verify-hardening.sql` (16 checks H1–H16) + matriz consolidada 48/48 + 2/2 write denials. Pendiente la auditoría contra el gateway y su pool de conexiones, y el residual de visibilidad del staff.
 
 ## Fase 6 — Calidad y CI/CD
 - [ ] 6.1 Pipeline CI: lint, typecheck, tests (unit + integración) + Playwright E2E contra el stack Docker Compose completo, build.

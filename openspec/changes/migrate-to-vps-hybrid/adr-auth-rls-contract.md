@@ -100,3 +100,13 @@ The RLS regression matrix was re-derived for post-migration visibility and execu
 Expected deltas from the base matrix (F8) were confirmed: admin gains `asistencias`/`boletines` visibility from 20260307 migrations; all authenticated roles gain active-profile messaging visibility from 20260322 phase2; `otro_estudiante` gains own boletín from the 20260307 sync trigger. No unexpected RLS widening or write regression was observed.
 
 Consolidation also resolved source inconsistencies (missing `Staff create announcements` drop; missing `received_email_events`/`notificaciones` tables referenced by later migrations; drive_public_url(s) shape conflict with base; schema-only dump omitting auth trigger and reference data). These are recorded in `db/README.md` and the ODD task.
+
+## Fase 0.5 hardening of F7/F8 (2026-12-05)
+
+The two open findings above were remediated at the database layer by `db/migrations/20261205000000_harden_signup_and_profile_visibility.sql`, before Fase 1:
+
+- **F8 profile visibility (T-21).** `Users can view active profiles for messaging` (added by `20260322_perf_rls_initplan_phase2.sql`) is replaced by `Users can view messaging counterpart profiles`, scoped `TO authenticated`. Staff keep directory-wide visibility because the send rules let them message anyone; students see only teachers; parents see only teachers/administrative/admin. Own profile, own children and assigned students/parents keep their existing policies. The residual staff visibility is an accepted, documented product constraint.
+- **F7 anonymous reads (T-22).** `grados` keeps its `anon` grant but its only SELECT policy is now `TO authenticated`, so RLS default-denies anonymous reads without turning them into a `42501` error (the PostgREST-compatible behavior). Announcements addressed to `todos` stay public by decision D4 because the anonymous home page consumes them; the policy now states `TO anon, authenticated` explicitly.
+- **T-18 signup role injection.** `handle_new_user()` no longer reads `raw_user_meta_data->>'rol'`. It trusts only `raw_app_meta_data->>'rol'` (writable only through `service_role` / the Admin API) and only from the role allowlist; anything else becomes `estudiante`. `manage-users` is unaffected because it creates the user and then performs a privileged `profiles` upsert; the fixture flow was aligned to that path.
+
+The RLS oracle was re-derived and re-run: RED (baseline only) 8 hardening failures + 4 matrix failures; GREEN 16/16 hardening checks, 48/48 matrix rows, 2/2 write denials; `dbmate down`/`up` round-trip verified. Evidence: `odd/tasks/endurecer-hallazgos-stride.md` and `docker/spike-auth-rls/artifacts/hardening-{red,green}-*.txt` (gitignored).
